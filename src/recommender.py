@@ -40,10 +40,34 @@ class Recommender:
     """
     def __init__(self, songs: List[Song]):
         self.songs = songs
+        self.weights = {
+            "genre": 1.0,
+            "mood": 0.5,
+            "energy": 1.0,
+            "acousticness": 1.0,
+        }
+
+    def _score_song(self, user: UserProfile, song: Song) -> float:
+        score = 0.0
+
+        if song.genre.lower() == user.favorite_genre.lower():
+            score += self.weights["genre"]
+
+        if song.mood.lower() == user.favorite_mood.lower():
+            score += self.weights["mood"]
+
+        energy_sim = 1 - abs(song.energy - user.target_energy)
+        score += self.weights["energy"] * energy_sim
+
+        acoustic_sim = 1 - abs(song.acousticness - user.target_acousticness)
+        score += self.weights["acousticness"] * acoustic_sim
+
+        return score
 
     def recommend(self, user: UserProfile, k: int = 5) -> List[Song]:
-        # TODO: Implement recommendation logic
-        return self.songs[:k]
+        scored = [(song, self._score_song(user, song)) for song in self.songs]
+        scored.sort(key=lambda x: x[1], reverse=True)
+        return [song for song, _ in scored[:k]]
 
     def explain_recommendation(self, user: UserProfile, song: Song) -> str:
         # TODO: Implement explanation logic
