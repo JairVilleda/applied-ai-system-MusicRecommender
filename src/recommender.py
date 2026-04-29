@@ -69,6 +69,16 @@ class Recommender:
         scored.sort(key=lambda x: x[1], reverse=True)
         return [song for song, _ in scored[:k]]
 
+    def update_weights(self, feedback: List[Tuple[Song, bool]]) -> None:
+        for song, liked in feedback:
+            if not liked:
+                self.weights["genre"] -= 0.1
+            if liked and song.energy > 0.7:
+                self.weights["energy"] += 0.1
+
+        for key in self.weights:
+            self.weights[key] = max(0.1, min(3.0, self.weights[key]))
+
     def explain_recommendation(self, user: UserProfile, song: Song) -> str:
         # TODO: Implement explanation logic
         return "Explanation placeholder"
