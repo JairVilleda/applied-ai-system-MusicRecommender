@@ -118,6 +118,31 @@ def main() -> None:
     for song in new_recs:
         print(f"  {song.title} by {song.artist}")
 
+    # --- Evaluation ---
+    print("\n" + "=" * 40)
+    print("EVALUATION")
+    print("=" * 40)
+
+    # Behavior Shift Test
+    initial_ids = {song.id for song in initial_recs}
+    new_ids = {song.id for song in new_recs}
+    overlap = len(initial_ids & new_ids)
+    shift_score = 1 - (overlap / len(initial_ids))
+    print(f"\n[Behavior Shift Test]")
+    print(f"  Initial : {[s.title for s in initial_recs]}")
+    print(f"  New     : {[s.title for s in new_recs]}")
+    print(f"  Overlap : {overlap}/{len(initial_ids)} songs in common")
+    print(f"  Shift Score: {shift_score:.2f}  (0 = identical, 1 = completely different)")
+
+    # Stability Test
+    run_a = rec.recommend(user, k=5)
+    run_b = rec.recommend(user, k=5)
+    stable = [s.id for s in run_a] == [s.id for s in run_b]
+    print(f"\n[Stability Test]")
+    print(f"  Run 1: {[s.title for s in run_a]}")
+    print(f"  Run 2: {[s.title for s in run_b]}")
+    print(f"  Result: {'STABLE — outputs are identical' if stable else 'UNSTABLE — outputs differ'}")
+
 
 if __name__ == "__main__":
     main()
