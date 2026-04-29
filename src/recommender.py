@@ -70,11 +70,15 @@ class Recommender:
         return [song for song, _ in scored[:k]]
 
     def update_weights(self, feedback: List[Tuple[Song, bool]]) -> None:
+        DELTA = 0.4
+
         for song, liked in feedback:
-            if not liked:
-                self.weights["genre"] -= 0.1
-            if liked and song.energy > 0.7:
-                self.weights["energy"] += 0.1
+            sign = 1.0 if liked else -1.0
+
+            self.weights["genre"] += sign * DELTA
+            self.weights["mood"] += sign * DELTA
+            self.weights["energy"] += sign * DELTA * song.energy
+            self.weights["acousticness"] += sign * DELTA * song.acousticness
 
         for key in self.weights:
             self.weights[key] = max(0.1, min(3.0, self.weights[key]))

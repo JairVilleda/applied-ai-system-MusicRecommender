@@ -87,9 +87,9 @@ def main() -> None:
             print()
 
     # --- Agentic Recommender Demo ---
-    print("\n" + "=" * 40)
-    print("AGENTIC RECOMMENDER DEMO")
-    print("=" * 40)
+    print("\n" + "=" * 50)
+    print("  AGENTIC RECOMMENDER — FEEDBACK LOOP DEMO")
+    print("=" * 50)
 
     song_objects = [Song(**s) for s in songs]
     rec = Recommender(song_objects)
@@ -101,47 +101,72 @@ def main() -> None:
         target_acousticness=0.15,
     )
 
-    print("\n[Initial Recommendations]")
+    # ── Step 1: Before Learning ──────────────────────────
+    print("\n[Before Learning]")
+    print("  Weights:", {k: f"{v:.2f}" for k, v in rec.weights.items()})
     initial_recs = rec.recommend(user, k=5)
-    for song in initial_recs:
-        print(f"  {song.title} by {song.artist}")
+    for i, song in enumerate(initial_recs, 1):
+        print(f"  {i}. {song.title} by {song.artist}  "
+              f"(genre={song.genre}, energy={song.energy:.2f}, acousticness={song.acousticness:.2f})")
 
+    # ── Step 2: Feedback Applied ─────────────────────────
     feedback = [(song, False) for song in initial_recs]
     rec.update_weights(feedback)
 
-    print("\n[Updated Weights]")
+    print("\n[Feedback Applied]")
+    print(f"  Signal : all {len(feedback)} recommendations disliked")
+    print("  Weights after update:")
     for key, val in rec.weights.items():
-        print(f"  {key}: {val:.2f}")
+        print(f"    {key:>14}: {val:.2f}")
 
-    print("\n[New Recommendations After Feedback]")
+    # ── Step 3: After Learning ───────────────────────────
+    print("\n[After Learning]")
     new_recs = rec.recommend(user, k=5)
-    for song in new_recs:
-        print(f"  {song.title} by {song.artist}")
+    for i, song in enumerate(new_recs, 1):
+        print(f"  {i}. {song.title} by {song.artist}  "
+              f"(genre={song.genre}, energy={song.energy:.2f}, acousticness={song.acousticness:.2f})")
 
     # --- Evaluation ---
-    print("\n" + "=" * 40)
-    print("EVALUATION")
-    print("=" * 40)
+    print("\n" + "=" * 50)
+    print("  EVALUATION")
+    print("=" * 50)
 
-    # Behavior Shift Test
-    initial_ids = {song.id for song in initial_recs}
-    new_ids = {song.id for song in new_recs}
-    overlap = len(initial_ids & new_ids)
-    shift_score = 1 - (overlap / len(initial_ids))
-    print(f"\n[Behavior Shift Test]")
-    print(f"  Initial : {[s.title for s in initial_recs]}")
-    print(f"  New     : {[s.title for s in new_recs]}")
-    print(f"  Overlap : {overlap}/{len(initial_ids)} songs in common")
-    print(f"  Shift Score: {shift_score:.2f}  (0 = identical, 1 = completely different)")
+    # Behavior Shift
+    initial_ids = [s.id for s in initial_recs]
+    new_ids = [s.id for s in new_recs]
+    k = len(initial_ids)
+    overlap = len(set(initial_ids) & set(new_ids))
+    overlap_score = overlap / k
+
+    shared_ids = set(initial_ids) & set(new_ids)
+    if shared_ids and k > 1:
+        total_displacement = sum(
+            abs(initial_ids.index(sid) - new_ids.index(sid)) for sid in shared_ids
+        )
+        rank_shift_score = total_displacement / (len(shared_ids) * (k - 1))
+    else:
+        rank_shift_score = 0.0
+
+    print("\n[Behavior Shift]")
+    print(f"  Before : {[s.title for s in initial_recs]}")
+    print(f"  After  : {[s.title for s in new_recs]}")
+    print(f"  Overlap: {overlap}/{k} songs in common")
+    print(f"  Overlap Score  : {overlap_score:.2f}  (1.0 = same set, 0.0 = fully different)")
+    print(f"  Rank Shift Score: {rank_shift_score:.2f}  (0.0 = same order, 1.0 = max reorder)")
+
+    changed = [t for t in new_recs if t.id not in set(initial_ids)]
+    dropped = [t for t in initial_recs if t.id not in set(new_ids)]
+    if changed:
+        print(f"  Added  : {[s.title for s in changed]}")
+    if dropped:
+        print(f"  Removed: {[s.title for s in dropped]}")
 
     # Stability Test
     run_a = rec.recommend(user, k=5)
     run_b = rec.recommend(user, k=5)
     stable = [s.id for s in run_a] == [s.id for s in run_b]
-    print(f"\n[Stability Test]")
-    print(f"  Run 1: {[s.title for s in run_a]}")
-    print(f"  Run 2: {[s.title for s in run_b]}")
-    print(f"  Result: {'STABLE — outputs are identical' if stable else 'UNSTABLE — outputs differ'}")
+    print(f"\n[Determinism Check]")
+    print(f"  Result: {'PASS — identical outputs across two runs' if stable else 'FAIL — outputs differ between runs'}")
 
 
 if __name__ == "__main__":
