@@ -9,7 +9,7 @@ You will implement the functions in recommender.py:
 - recommend_songs
 """
 
-from recommender import load_songs, recommend_songs
+from recommender import load_songs, recommend_songs, Song, UserProfile, Recommender
 
 
 def main() -> None:
@@ -85,6 +85,38 @@ def main() -> None:
             print(f"{song['title']} - {score:.2f}")
             print(explanation)
             print()
+
+    # --- Agentic Recommender Demo ---
+    print("\n" + "=" * 40)
+    print("AGENTIC RECOMMENDER DEMO")
+    print("=" * 40)
+
+    song_objects = [Song(**s) for s in songs]
+    rec = Recommender(song_objects)
+
+    user = UserProfile(
+        favorite_genre="pop",
+        favorite_mood="happy",
+        target_energy=0.85,
+        target_acousticness=0.15,
+    )
+
+    print("\n[Initial Recommendations]")
+    initial_recs = rec.recommend(user, k=5)
+    for song in initial_recs:
+        print(f"  {song.title} by {song.artist}")
+
+    feedback = [(song, False) for song in initial_recs]
+    rec.update_weights(feedback)
+
+    print("\n[Updated Weights]")
+    for key, val in rec.weights.items():
+        print(f"  {key}: {val:.2f}")
+
+    print("\n[New Recommendations After Feedback]")
+    new_recs = rec.recommend(user, k=5)
+    for song in new_recs:
+        print(f"  {song.title} by {song.artist}")
 
 
 if __name__ == "__main__":
