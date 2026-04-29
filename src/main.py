@@ -12,9 +12,7 @@ You will implement the functions in recommender.py:
 from recommender import load_songs, recommend_songs, Song, UserProfile, Recommender
 
 
-def main() -> None:
-    songs = load_songs("data/songs.csv")
-
+def run_profile_tests(songs: list) -> None:
     profiles = [
         {
             "name": "High-Energy Pop",
@@ -75,9 +73,9 @@ def main() -> None:
     ]
 
     for p in profiles:
-        print("\n" + "=" * 40)
+        print("\n" + "=" * 8)
         print("PROFILE:", p["name"])
-        print("=" * 40)
+        print("=" * 8)
 
         recs = recommend_songs(p, songs, k=5)
 
@@ -86,13 +84,9 @@ def main() -> None:
             print(explanation)
             print()
 
-    # --- Agentic Recommender Demo ---
-    print("\n" + "=" * 50)
-    print("  AGENTIC RECOMMENDER — FEEDBACK LOOP DEMO")
-    print("=" * 50)
 
+def run_agentic_demo(songs: list) -> None:
     song_objects = [Song(**s) for s in songs]
-    rec = Recommender(song_objects)
 
     user = UserProfile(
         favorite_genre="pop",
@@ -101,72 +95,123 @@ def main() -> None:
         target_acousticness=0.15,
     )
 
-    # ── Step 1: Before Learning ──────────────────────────
-    print("\n[Before Learning]")
-    print("  Weights:", {k: f"{v:.2f}" for k, v in rec.weights.items()})
-    initial_recs = rec.recommend(user, k=5)
-    for i, song in enumerate(initial_recs, 1):
-        print(f"  {i}. {song.title} by {song.artist}  "
-              f"(genre={song.genre}, energy={song.energy:.2f}, acousticness={song.acousticness:.2f})")
+    def run_scenario(label, rec, build_feedback):
+        print("\n" + "─" * 50)
+        print(f"  {label}")
+        print("─" * 50)
 
-    # ── Step 2: Feedback Applied ─────────────────────────
-    feedback = [(song, False) for song in initial_recs]
-    rec.update_weights(feedback)
+        # ── Step 1: Before Learning ──────────────────────
+        print("\n[Before Learning]")
+        print("  Weights:", {k: f"{v:.2f}" for k, v in rec.weights.items()})
+        initial_recs = rec.recommend(user, k=5)
+        for i, song in enumerate(initial_recs, 1):
+            print(f"  {i}. {song.title} by {song.artist}  "
+                  f"(genre={song.genre}, energy={song.energy:.2f}, acousticness={song.acousticness:.2f})")
 
-    print("\n[Feedback Applied]")
-    print(f"  Signal : all {len(feedback)} recommendations disliked")
-    print("  Weights after update:")
-    for key, val in rec.weights.items():
-        print(f"    {key:>14}: {val:.2f}")
+        # ── Step 2: Feedback Applied ─────────────────────
+        feedback = build_feedback(initial_recs)
+        rec.update_weights(feedback)
+        liked_count = sum(1 for _, liked in feedback if liked)
+        disliked_count = len(feedback) - liked_count
 
-    # ── Step 3: After Learning ───────────────────────────
-    print("\n[After Learning]")
-    new_recs = rec.recommend(user, k=5)
-    for i, song in enumerate(new_recs, 1):
-        print(f"  {i}. {song.title} by {song.artist}  "
-              f"(genre={song.genre}, energy={song.energy:.2f}, acousticness={song.acousticness:.2f})")
+        print("\n[Feedback Applied]")
+        print(f"  Signal : {liked_count} liked, {disliked_count} disliked")
+        print("  Weights after update:")
+        for key, val in rec.weights.items():
+            print(f"    {key:>14}: {val:.2f}")
 
-    # --- Evaluation ---
+        # ── Step 3: After Learning ────────────────────────
+        print("\n[After Learning]")
+        new_recs = rec.recommend(user, k=5)
+        for i, song in enumerate(new_recs, 1):
+            print(f"  {i}. {song.title} by {song.artist}  "
+                  f"(genre={song.genre}, energy={song.energy:.2f}, acousticness={song.acousticness:.2f})")
+
+        # ── Evaluation ────────────────────────────────────
+        initial_ids = [s.id for s in initial_recs]
+        new_ids = [s.id for s in new_recs]
+        k = len(initial_ids)
+        overlap = len(set(initial_ids) & set(new_ids))
+        overlap_score = overlap / k
+
+        shared_ids = set(initial_ids) & set(new_ids)
+        if shared_ids and k > 1:
+            total_displacement = sum(
+                abs(initial_ids.index(sid) - new_ids.index(sid)) for sid in shared_ids
+            )
+            rank_shift_score = total_displacement / (len(shared_ids) * (k - 1))
+        else:
+            rank_shift_score = 0.0
+
+        print("\n[Behavior Shift]")
+        print(f"  Before : {[s.title for s in initial_recs]}")
+        print(f"  After  : {[s.title for s in new_recs]}")
+        print(f"  Overlap: {overlap}/{k} songs in common")
+        print(f"  Overlap Score  : {overlap_score:.2f}  (1.0 = same set, 0.0 = fully different)")
+        print(f"  Rank Shift Score: {rank_shift_score:.2f}  (0.0 = same order, 1.0 = max reorder)")
+
+        changed = [s for s in new_recs if s.id not in set(initial_ids)]
+        dropped = [s for s in initial_recs if s.id not in set(new_ids)]
+        if changed:
+            print(f"  Added  : {[s.title for s in changed]}")
+        if dropped:
+            print(f"  Removed: {[s.title for s in dropped]}")
+
+        print("\n[Determinism Check]")
+        run_a = rec.recommend(user, k=5)
+        run_b = rec.recommend(user, k=5)
+        stable = [s.id for s in run_a] == [s.id for s in run_b]
+        print(f"  Result: {'PASS — identical outputs across two runs' if stable else 'FAIL — outputs differ between runs'}")
+
+    # ── Scenario 1: All Disliked ──────────────────────────────
+    run_scenario(
+        "[ALL DISLIKED FEEDBACK TEST]",
+        Recommender(song_objects),
+        lambda recs: [(song, False) for song in recs],
+    )
+
+    # ── Scenario 2: All Liked ─────────────────────────────────
+    run_scenario(
+        "[ALL LIKED FEEDBACK TEST]",
+        Recommender(song_objects),
+        lambda recs: [(song, True) for song in recs],
+    )
+
+    # ── Scenario 3: Mixed Feedback ────────────────────────────
+    run_scenario(
+        "[MIXED FEEDBACK TEST]",
+        Recommender(song_objects),
+        lambda recs: [(song, i < 2) for i, song in enumerate(recs)],
+    )
+
+
+def main() -> None:
     print("\n" + "=" * 50)
-    print("  EVALUATION")
+    print("  MUSIC RECOMMENDER SIMULATION")
     print("=" * 50)
+    print("\nSelect a mode:")
+    print("  1 — Run profile stress tests, then agentic demo")
+    print("  2 — Skip profile tests, go straight to agentic demo")
+    print()
 
-    # Behavior Shift
-    initial_ids = [s.id for s in initial_recs]
-    new_ids = [s.id for s in new_recs]
-    k = len(initial_ids)
-    overlap = len(set(initial_ids) & set(new_ids))
-    overlap_score = overlap / k
+    while True:
+        choice = input("Enter 1 or 2: ").strip()
+        if choice in ("1", "2"):
+            break
+        print("  Invalid choice. Please enter 1 or 2.")
 
-    shared_ids = set(initial_ids) & set(new_ids)
-    if shared_ids and k > 1:
-        total_displacement = sum(
-            abs(initial_ids.index(sid) - new_ids.index(sid)) for sid in shared_ids
-        )
-        rank_shift_score = total_displacement / (len(shared_ids) * (k - 1))
-    else:
-        rank_shift_score = 0.0
+    songs = load_songs("data/songs.csv")
 
-    print("\n[Behavior Shift]")
-    print(f"  Before : {[s.title for s in initial_recs]}")
-    print(f"  After  : {[s.title for s in new_recs]}")
-    print(f"  Overlap: {overlap}/{k} songs in common")
-    print(f"  Overlap Score  : {overlap_score:.2f}  (1.0 = same set, 0.0 = fully different)")
-    print(f"  Rank Shift Score: {rank_shift_score:.2f}  (0.0 = same order, 1.0 = max reorder)")
+    if choice == "1":
+        print("\n" + "=" * 50)
+        print("PROFILE STRESS TESTS")
+        print("=" * 50)
+        run_profile_tests(songs)
 
-    changed = [t for t in new_recs if t.id not in set(initial_ids)]
-    dropped = [t for t in initial_recs if t.id not in set(new_ids)]
-    if changed:
-        print(f"  Added  : {[s.title for s in changed]}")
-    if dropped:
-        print(f"  Removed: {[s.title for s in dropped]}")
-
-    # Stability Test
-    run_a = rec.recommend(user, k=5)
-    run_b = rec.recommend(user, k=5)
-    stable = [s.id for s in run_a] == [s.id for s in run_b]
-    print(f"\n[Determinism Check]")
-    print(f"  Result: {'PASS — identical outputs across two runs' if stable else 'FAIL — outputs differ between runs'}")
+    print("\n" + "=" * 50)
+    print("AGENTIC RECOMMENDER DEMO")
+    print("=" * 50)
+    run_agentic_demo(songs)
 
 
 if __name__ == "__main__":
