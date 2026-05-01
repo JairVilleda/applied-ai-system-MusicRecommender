@@ -12,6 +12,14 @@ You will implement the functions in recommender.py:
 from recommender import load_songs, recommend_songs, Song, UserProfile, Recommender
 
 
+def print_profile_inputs(profile) -> None:
+    print("\n[Input]")
+    fields = profile.items() if isinstance(profile, dict) else vars(profile).items()
+    for key, val in fields:
+        if key != "name":
+            print(f"  {key}: {val}")
+
+
 def run_profile_tests(songs: list) -> None:
     profiles = [
         {
@@ -76,6 +84,7 @@ def run_profile_tests(songs: list) -> None:
         print("\n" + "=" * 8)
         print("PROFILE:", p["name"])
         print("=" * 8)
+        print_profile_inputs(p)
 
         recs = recommend_songs(p, songs, k=5)
 
@@ -95,7 +104,7 @@ def run_agentic_demo(songs: list) -> None:
         target_acousticness=0.15,
     )
 
-    def run_scenario(label, rec, build_feedback):
+    def run_scenario(label, rec, build_feedback, profile):
         print("\n" + "─" * 50)
         print(f"  {label}")
         print("─" * 50)
@@ -103,7 +112,7 @@ def run_agentic_demo(songs: list) -> None:
         # ── Step 1: Before Learning ──────────────────────
         print("\n[Before Learning]")
         print("  Weights:", {k: f"{v:.2f}" for k, v in rec.weights.items()})
-        initial_recs = rec.recommend(user, k=5)
+        initial_recs = rec.recommend(profile, k=5)
         for i, song in enumerate(initial_recs, 1):
             print(f"  {i}. {song.title} by {song.artist}  "
                   f"(genre={song.genre}, energy={song.energy:.2f}, acousticness={song.acousticness:.2f})")
@@ -122,7 +131,7 @@ def run_agentic_demo(songs: list) -> None:
 
         # ── Step 3: After Learning ────────────────────────
         print("\n[After Learning]")
-        new_recs = rec.recommend(user, k=5)
+        new_recs = rec.recommend(profile, k=5)
         for i, song in enumerate(new_recs, 1):
             print(f"  {i}. {song.title} by {song.artist}  "
                   f"(genre={song.genre}, energy={song.energy:.2f}, acousticness={song.acousticness:.2f})")
@@ -158,16 +167,23 @@ def run_agentic_demo(songs: list) -> None:
             print(f"  Removed: {[s.title for s in dropped]}")
 
         print("\n[Determinism Check]")
-        run_a = rec.recommend(user, k=5)
-        run_b = rec.recommend(user, k=5)
+        run_a = rec.recommend(profile, k=5)
+        run_b = rec.recommend(profile, k=5)
         stable = [s.id for s in run_a] == [s.id for s in run_b]
         print(f"  Result: {'PASS — identical outputs across two runs' if stable else 'FAIL — outputs differ between runs'}")
+
+    # ── Profile 1: High-Energy Pop ────────────────────────────
+    print("\n" + "=" * 50)
+    print("  USER PROFILE: High-Energy Pop")
+    print("=" * 50)
+    print_profile_inputs(user)
 
     # ── Scenario 1: All Disliked ──────────────────────────────
     run_scenario(
         "[ALL DISLIKED FEEDBACK TEST]",
         Recommender(song_objects),
         lambda recs: [(song, False) for song in recs],
+        user,
     )
 
     # ── Scenario 2: All Liked ─────────────────────────────────
@@ -175,6 +191,7 @@ def run_agentic_demo(songs: list) -> None:
         "[ALL LIKED FEEDBACK TEST]",
         Recommender(song_objects),
         lambda recs: [(song, True) for song in recs],
+        user,
     )
 
     # ── Scenario 3: Mixed Feedback ────────────────────────────
@@ -182,6 +199,44 @@ def run_agentic_demo(songs: list) -> None:
         "[MIXED FEEDBACK TEST]",
         Recommender(song_objects),
         lambda recs: [(song, i < 2) for i, song in enumerate(recs)],
+        user,
+    )
+
+    # ── Profile 2: Chill Jazz ─────────────────────────────────
+    print("\n" + "=" * 50)
+    print("  USER PROFILE: Chill Jazz")
+    print("=" * 50)
+
+    chill_jazz = UserProfile(
+        favorite_genre="jazz",
+        favorite_mood="melancholic",
+        target_energy=0.3,
+        target_acousticness=0.7,
+    )
+    print_profile_inputs(chill_jazz)
+
+    # ── Scenario 1: All Disliked ──────────────────────────────
+    run_scenario(
+        "[ALL DISLIKED FEEDBACK TEST]",
+        Recommender(song_objects),
+        lambda recs: [(song, False) for song in recs],
+        chill_jazz,
+    )
+
+    # ── Scenario 2: All Liked ─────────────────────────────────
+    run_scenario(
+        "[ALL LIKED FEEDBACK TEST]",
+        Recommender(song_objects),
+        lambda recs: [(song, True) for song in recs],
+        chill_jazz,
+    )
+
+    # ── Scenario 3: Mixed Feedback ────────────────────────────
+    run_scenario(
+        "[MIXED FEEDBACK TEST]",
+        Recommender(song_objects),
+        lambda recs: [(song, i < 2) for i, song in enumerate(recs)],
+        chill_jazz,
     )
 
 
